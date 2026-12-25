@@ -166,3 +166,5 @@
 .officer-name[draggable="true"] { cursor: grab; }
 .officer-name[draggable="true"]:active { cursor: grabbing; }
 .postcell[ondrop] { transition: background-color .15s ease, outline-color .15s ease; }
+
+.double-flag{display:inline-block;margin-left:3px;padding:1px 3px;border-radius:3px;background:#f3d58f;color:#51390d;font-size:9px;font-weight:800;}
