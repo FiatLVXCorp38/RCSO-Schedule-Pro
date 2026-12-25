@@ -20,20 +20,26 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-  node-version: 22
+          node-version: 22
+
       - name: Install dependencies
         run: npm install
+
       - name: Build website
         run: npm run build
-      - name: Configure Pages
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload site artifact
+
+      - name: Upload built website
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+
   deploy:
     environment:
       name: github-pages
