@@ -98,3 +98,29 @@
  .watch-count label{font-size:6px!important;color:#000!important}
  .watch-count input{width:26px;height:14px;padding:0;font-size:7px!important;border:1px solid #777!important;background:transparent!important;color:#000!important}
 }
+
+/* Final print layout: use the landscape page and print clean, borderless notes */
+@media print {
+  @page { size: landscape; margin: 0.18in; }
+  html, body, #root, .app { width: 100% !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .main { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .schedule-panel { width: 100% !important; height: 7.55in !important; display: flex !important; flex-direction: column !important; break-inside: avoid !important; page-break-inside: avoid !important; }
+  .schedule-panel > .panelhead { flex: 0 0 auto !important; margin: 0 0 0.07in !important; }
+  .schedule-grid { flex: 1 1 auto !important; min-height: 0 !important; height: auto !important; grid-template-columns: repeat(8, minmax(0, 1fr)) !important; grid-template-rows: repeat(6, minmax(0, 1fr)) !important; border-color: #222 !important; }
+  .postcell { height: auto !important; min-height: 0 !important; overflow: hidden !important; border-color: #222 !important; }
+  .postname { min-height: 0 !important; padding: 0.045in 0.025in !important; font-size: 8.5pt !important; line-height: 1.05 !important; }
+  .officers { min-height: 0 !important; overflow: hidden !important; padding: 0.025in !important; }
+  .officer { justify-content: center !important; align-items: center !important; gap: 0.035in !important; padding: 0.035in 0.01in !important; }
+  .officer-name { text-align: center !important; font-size: 8pt !important; line-height: 1.1 !important; }
+  .assignment-note { flex: 0 1 0.62in !important; width: 0.62in !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: #000 !important; font: 7.5pt 'DM Sans', sans-serif !important; }
+  .assignment-note::placeholder { color: transparent !important; }
+  .watch-count { border: 0 !important; border-top: 1px solid #aaa !important; margin: 0.035in 0 0 !important; padding: 0.025in 0 0 !important; }
+  .watch-count label { font-size: 7pt !important; color: #000 !important; }
+  .watch-count input { width: 0.32in !important; height: auto !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: #000 !important; font-size: 8pt !important; }
+  .schedule-footer { flex: 0 0 auto !important; margin-top: 0.06in !important; gap: 0.04in !important; }
+  .vacancybox, .deficiency, .headcount { min-height: 0 !important; padding: 0.045in !important; }
+  .bottom-notes { gap: 0.04in !important; }
+  .deficiency textarea { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; }
+  .headcount-list { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .signrow { padding-top: 0.035in !important; }
+}
