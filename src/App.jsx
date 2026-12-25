@@ -15,9 +15,32 @@ const STORAGE_KEY='rcso-schedule-pro-v01';
 const emptyState={assignments:[],volunteers:[],ordered:[],preplanned:[],date:new Date().toISOString().slice(0,10),shift:'3x11',deficiency:'',supervisor:'',printTime:''};
 function loadState(){try{return {...emptyState,...JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')};}catch{return emptyState;}}
 function norm(s){return String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function parseRows(file, onDone, onError){const reader=new FileReader();reader.onload=e=>{try{let rows=[];if(file.name.toLowerCase().endsWith('.csv')){const wb=XLSX.read(e.target.result,{type:'string'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});}else{const wb=XLSX.read(e.target.result,{type:'array'});let sheet=wb.SheetNames.find(n=>norm(n)==='pastereport')||wb.SheetNames[0];rows=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{defval:''});}onDone(rows);}catch(err){onError(err.message)}};reader.onerror=()=>onError('Could not read that file.');if(file.name.toLowerCase().endsWith('.csv'))reader.readAsText(file);else reader.readAsArrayBuffer(file);}
+function parseRows(file, onDone, onError){
+ const reader=new FileReader();
+ reader.onload=e=>{
+  try{
+   const isCsv=file.name.toLowerCase().endsWith('.csv');
+   const wb=XLSX.read(e.target.result,{type:isCsv?'string':'array'});
+   const sheetName=wb.SheetNames.find(n=>norm(n)==='pastereport')||wb.SheetNames[0];
+   if(!sheetName) throw new Error('No worksheet found in this report.');
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{defval:'',raw:false});
+   onDone(rows);
+  }catch(err){onError(err.message||'Could not read the report.');}
+ };
+ reader.onerror=()=>onError('Could not read that file.');
+ if(file.name.toLowerCase().endsWith('.csv')) reader.readAsText(file);
+ else reader.readAsArrayBuffer(file);
+}
 function parseOvertimeFile(file, kind, date, shift, onDone, onError){const reader=new FileReader();reader.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:file.name.toLowerCase().endsWith('.csv')?'string':'array'});const sheetName=wb.SheetNames.find(n=>norm(n)==='overtimeworksheet');let records=[];if(sheetName){const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:''});for(let i=5;i<rows.length;i++){const r=rows[i]||[];const name=String(r[kind==='volunteers'?4:8]||'').trim();if(!name)continue;records.push({id:crypto.randomUUID(),name,date,shift,post:'',credit:r[kind==='volunteers'?5:9]||'',hours:8,status:String(r[kind==='volunteers'?6:10]||'Pending').trim()||'Pending',notes:''});}}else{const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});records=rows.map(r=>({id:crypto.randomUUID(),name:String(pick(r,['officer','employee','name','staff'])).trim(),date:String(pick(r,['date'])).trim()||date,shift:String(pick(r,['shift'])).trim()||shift,post:String(pick(r,['post','assignment'])).trim(),credit:Number(pick(r,['credit','creditnumber','creditno']))||'',hours:Number(pick(r,['hours','hour']))||8,status:String(pick(r,['status','acceptdecline','accepted','response'])).trim()||'Pending',notes:String(pick(r,['notes','reason'])).trim()})).filter(x=>x.name);}onDone(records);}catch(err){onError(err.message)}};reader.onerror=()=>onError('Could not read that file.');if(file.name.toLowerCase().endsWith('.csv'))reader.readAsText(file);else reader.readAsArrayBuffer(file);}
-function pick(row, candidates){const keys=Object.keys(row);const key=keys.find(k=>candidates.includes(norm(k)));return key?row[key]:'';}
+function pick(row, candidates){
+ const keys=Object.keys(row);
+ const wanted=candidates.map(norm);
+ const key=keys.find(k=>wanted.includes(norm(k)));
+ return key?row[key]:'';
+}
+function cleanOfficerName(value){
+ return String(value??'').trim().replace(/\s+(OFF|LT|SGT|ADSGT)$/i,'').trim();
+}
 function SortHeader({label,field,sort,onSort}){return <th><button className="sorthead" onClick={()=>onSort(field)}>{label}<ArrowUpDown size={13}/>{sort.field===field&&<small>{sort.dir==='asc'?'↑':'↓'}</small>}</button></th>}
 function App(){
  const [data,setData]=useState(loadState);const [tab,setTab]=useState('schedule');const [notice,setNotice]=useState('');const [query,setQuery]=useState('');const [statusFilter,setStatusFilter]=useState('All');const [shiftFilter,setShiftFilter]=useState('All');const [sortVol,setSortVol]=useState({field:'credit',dir:'asc'});const [sortOrd,setSortOrd]=useState({field:'credit',dir:'asc'});const [newOvertime,setNewOvertime]=useState({name:'',date:'',shift:'3x11',post:'',credit:'',hours:'8',status:'Pending',notes:''});const fileRef=useRef(null);const volunteerRef=useRef(null);const orderedRef=useRef(null);const [importPreview,setImportPreview]=useState([]);
@@ -29,8 +52,25 @@ function App(){
  const toggleSort=(setter,sort,field)=>setter({field,dir:sort.field===field&&sort.dir==='asc'?'desc':'asc'});
  const filtered=(rows)=>rows.filter(r=>(!query||`${r.name} ${r.post} ${r.notes} ${r.credit}`.toLowerCase().includes(query.toLowerCase()))&&(statusFilter==='All'||r.status===statusFilter)&&(shiftFilter==='All'||r.shift===shiftFilter));
  const volunteers=sortRows(filtered(data.volunteers),sortVol),ordered=sortRows(filtered(data.ordered),sortOrd);
- const importFile=(file)=>{if(!file)return;parseRows(file,rows=>{const mapped=rows.map(r=>({post:String(pick(r,['post','assignment','position'])).trim(),officer:String(pick(r,['officer','employee','name','staff'])).trim()})).filter(r=>r.post&&r.officer);setImportPreview(mapped);setNotice(`Found ${mapped.length} post/officer assignments. Review and apply them below.`);},err=>setNotice(`Import error: ${err}`));};
- const applyImport=()=>{const valid=importPreview.filter(r=>POSITIONS.some(p=>norm(p.name)===norm(r.post)));const unknown=importPreview.length-valid.length;update({assignments:valid.map(r=>({post:POSITIONS.find(p=>norm(p.name)===norm(r.post)).name,officer:r.officer}))});setNotice(`Imported ${valid.length} assignments${unknown?`; ${unknown} unrecognized post rows skipped`:''}.`);setImportPreview([]);};
+ const importFile=(file)=>{
+  if(!file)return;
+  parseRows(file,rows=>{
+   const mapped=rows.map(r=>({
+    post:String(pick(r,['post','assignment','position','job'])).trim(),
+    officer:cleanOfficerName(pick(r,['officer','employee','name','staff','emp name','employee name']))
+   })).filter(r=>r.post&&r.officer&&!['volunteer'].includes(norm(r.post)));
+   const volunteerRows=rows.filter(r=>norm(pick(r,['job','post','assignment']))==='volunteer'&&cleanOfficerName(pick(r,['emp name','employee name','officer','employee','name','staff'])));
+   setImportPreview(mapped);
+   setNotice(`Report read: ${mapped.length} assigned officers${volunteerRows.length?`; ${volunteerRows.length} Volunteer roster entries were not assigned to a post`:''}. Review the post matches below.`);
+  },err=>setNotice(`Import error: ${err}`));
+ };
+ const applyImport=()=>{
+  const valid=importPreview.filter(r=>POSITIONS.some(p=>norm(p.name)===norm(r.post)));
+  const unknown=importPreview.length-valid.length;
+  update({assignments:valid.map(r=>({post:POSITIONS.find(p=>norm(p.name)===norm(r.post)).name,officer:r.officer}))});
+  setNotice(`Imported ${valid.length} assignments into the matching posts${unknown?`; ${unknown} rows had post names not found in the Master Post Map`:''}.`);
+  setImportPreview([]);
+ };
  const addOT=(kind)=>{if(!newOvertime.name.trim()){setNotice('Enter an officer name first.');return;}const record={...newOvertime,id:crypto.randomUUID(),date:newOvertime.date||data.date,credit:newOvertime.credit===''?'':Number(newOvertime.credit),hours:Number(newOvertime.hours)||0};update({[kind]:[...data[kind],record]});setNewOvertime({...newOvertime,name:'',post:'',credit:'',notes:''});setNotice(`${kind==='volunteers'?'Volunteer':'Ordered'} overtime entry added.`);};
  const print=()=>window.print();
  const exportBackup=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`RCSO-Schedule-Pro-backup-${data.date}.json`;a.click();URL.revokeObjectURL(a.href);};
@@ -52,7 +92,7 @@ function App(){
   <OTTable title="Ordered Overtime" kind="ordered" rows={ordered} sort={sortOrd} onSort={f=>toggleSort(setSortOrd,sortOrd,f)} update={update} data={data}/>
   <section className="panel addpanel"><h3><Plus size={17}/> Add overtime record</h3><div className="formgrid"><Field label="Officer"><input value={newOvertime.name} onChange={e=>setNewOvertime({...newOvertime,name:e.target.value})} placeholder="Officer name"/></Field><Field label="Date"><input type="date" value={newOvertime.date||data.date} onChange={e=>setNewOvertime({...newOvertime,date:e.target.value})}/></Field><Field label="Shift"><select value={newOvertime.shift} onChange={e=>setNewOvertime({...newOvertime,shift:e.target.value})}><option>7x3</option><option>3x11</option><option>11x7</option></select></Field><Field label="Post"><input value={newOvertime.post} onChange={e=>setNewOvertime({...newOvertime,post:e.target.value})} placeholder="Post"/></Field><Field label="Credit #"><input type="number" value={newOvertime.credit} onChange={e=>setNewOvertime({...newOvertime,credit:e.target.value})}/></Field><Field label="Hours"><input type="number" value={newOvertime.hours} onChange={e=>setNewOvertime({...newOvertime,hours:e.target.value})}/></Field><Field label="Status"><select value={newOvertime.status} onChange={e=>setNewOvertime({...newOvertime,status:e.target.value})}><option>Pending</option><option>Accepted</option><option>Declined</option><option>Split</option><option>Gave Away</option></select></Field><Field label="Notes"><input value={newOvertime.notes} onChange={e=>setNewOvertime({...newOvertime,notes:e.target.value})} placeholder="Optional notes"/></Field></div><div className="formactions"><button className="btn secondary" onClick={()=>addOT('volunteers')}>Add volunteer</button><button className="btn primary" onClick={()=>addOT('ordered')}>Add ordered overtime</button></div></section>
  </>}
- {tab==='imports'&&<section className="panel importpanel"><div className="panelhead"><div><h2>Import staffing and overtime reports</h2><p>Accepts Excel workbooks and CSV files. The staffing import looks for a “Paste Report” sheet or Post / Officer columns.</p></div><FileSpreadsheet size={28}/></div><div className="dropzone" onClick={()=>fileRef.current?.click()}><FileUp size={28}/><b>Choose an Excel or CSV report</b><span>Import a report from your existing workflow</span><input ref={fileRef} type="file" accept=".xlsx,.xls,.xlsm,.csv" onChange={e=>importFile(e.target.files?.[0])}/></div>{importPreview.length>0&&<><div className="previewhead"><b>Import preview · {importPreview.length} rows</b><button className="btn primary" onClick={applyImport}>Apply assignments</button></div><div className="tablewrap"><table><thead><tr><th>Post</th><th>Officer</th><th>Match</th></tr></thead><tbody>{importPreview.slice(0,50).map((r,i)=><tr key={i}><td>{r.post}</td><td>{r.officer}</td><td>{POSITIONS.some(p=>norm(p.name)===norm(r.post))?<span className="match">Matched</span>:<span className="nomatch">Unrecognized post</span>}</td></tr>)}</tbody></table></div></>}<div className="importnote"><AlertTriangle size={16}/> Imported assignments replace the current working schedule after you select “Apply assignments.” Export a backup before replacing data you need to keep.</div><h3>Overtime imports</h3><p className="muted">From the Overtime tab, import volunteer or ordered entries separately. Existing Excel workbooks with an OvertimeWorksheet tab are read from the matching Volunteer or Ordered columns. CSV files can use Officer, Date, Shift, Post, Credit #, Hours, Status, and Notes headings.</p></section>}
+ {tab==='imports'&&<section className="panel importpanel"><div className="panelhead"><div><h2>Import staffing and overtime reports</h2><p>Accepts Excel workbooks and CSV files. The staffing import reads Job / Emp Name columns (including Assignment Reports) and matches each Job to the Master Post Map.</p></div><FileSpreadsheet size={28}/></div><div className="dropzone" onClick={()=>fileRef.current?.click()}><FileUp size={28}/><b>Choose an Excel or CSV report</b><span>Import a report from your existing workflow</span><input ref={fileRef} type="file" accept=".xlsx,.xls,.xlsm,.csv" onChange={e=>importFile(e.target.files?.[0])}/></div>{importPreview.length>0&&<><div className="previewhead"><b>Import preview · {importPreview.length} rows</b><button className="btn primary" onClick={applyImport}>Apply assignments</button></div><div className="tablewrap"><table><thead><tr><th>Post</th><th>Officer</th><th>Match</th></tr></thead><tbody>{importPreview.slice(0,50).map((r,i)=><tr key={i}><td>{r.post}</td><td>{r.officer}</td><td>{POSITIONS.some(p=>norm(p.name)===norm(r.post))?<span className="match">Matched</span>:<span className="nomatch">Unrecognized post</span>}</td></tr>)}</tbody></table></div></>}<div className="importnote"><AlertTriangle size={16}/> Imported assignments replace the current working schedule after you select “Apply assignments.” Export a backup before replacing data you need to keep.</div><h3>Overtime imports</h3><p className="muted">From the Overtime tab, import volunteer or ordered entries separately. Existing Excel workbooks with an OvertimeWorksheet tab are read from the matching Volunteer or Ordered columns. CSV files can use Officer, Date, Shift, Post, Credit #, Hours, Status, and Notes headings.</p></section>}
  {tab==='posts'&&<section className="panel"><div className="panelhead"><div><h2>Master Post Map</h2><p>Configuration based on the workbook's 48 post definitions.</p></div><Settings2 size={24}/></div><div className="tablewrap"><table><thead><tr><th>Post</th><th>Mandatory</th><th>Maximum officers</th><th>7x3</th><th>3x11</th><th>11x7</th></tr></thead><tbody>{POSITIONS.map(p=><tr key={p.id}><td>{p.name}</td><td>{p.mandatory?'Yes':'No'}</td><td>{p.max}</td>{p.shifts.map((v,i)=><td key={i}>{v?'Yes':'No'}</td>)}</tr>)}</tbody></table></div><p className="importnote"><AlertTriangle size={16}/> Post rules are loaded from the supplied workbook for the prototype. Editing these rules will be added after the print and import workflows are verified.</p></section>}
  </main></div>;
 }
