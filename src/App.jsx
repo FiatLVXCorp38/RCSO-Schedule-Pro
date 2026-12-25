@@ -93,7 +93,8 @@ function App(){
       })}
      </div></div>
     </div>
-    <div className="signrow"><div><label>Date / Time</label><input type="text" value={data.printTime} onChange={e=>update({printTime:e.target.value})} placeholder="Enter time"/></div><div><label>Supervisor Signature</label><input type="text" value={data.supervisor} onChange={e=>update({supervisor:e.target.value})} placeholder="Supervisor name"/></div></div></div><div><label>Date / Time</label><input type="text" value={data.printTime} onChange={e=>update({printTime:e.target.value})} placeholder="Enter time"/></div><div><label>Supervisor Signature</label><input type="text" value={data.supervisor} onChange={e=>update({supervisor:e.target.value})} placeholder="Supervisor name"/></div></div></div>
+    <div className="signrow"><div><label>Date / Time</label><input type="text" value={data.printTime} onChange={e=>update({printTime:e.target.value})} placeholder="Enter time"/></div><div><label>Supervisor Signature</label><input type="text" value={data.supervisor} onChange={e=>update({supervisor:e.target.value})} placeholder="Supervisor name"/></div></div>
+   </div>
   </section>
  </>}
  {tab==='overtime'&&<>
