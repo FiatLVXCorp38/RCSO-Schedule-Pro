@@ -161,3 +161,8 @@
   .officer-name{font-size:8pt!important;text-align:center!important}
   .assignment-note{width:28px!important;max-width:28px!important;height:14px!important;padding:0!important;border:0!important;background:transparent!important;text-align:center!important;font-size:7pt!important}
 }
+
+/* Drag-and-drop assignment support */
+.officer-name[draggable="true"] { cursor: grab; }
+.officer-name[draggable="true"]:active { cursor: grabbing; }
+.postcell[ondrop] { transition: background-color .15s ease, outline-color .15s ease; }
