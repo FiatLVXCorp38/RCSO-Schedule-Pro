@@ -47,6 +47,25 @@ function App(){
  </>}
  {tab==='overtime'&&<>
   <section className="toolbar"><div className="field"><label>Search</label><div className="searchbox"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Officer, post, credit..."/></div></div><div className="field"><label>Status</label><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option><option>Pending</option><option>Accepted</option><option>Declined</option><option>Split</option><option>Gave Away</option></select></div><div className="field"><label>Shift</label><select value={shiftFilter} onChange={e=>setShiftFilter(e.target.value)}><option>All</option><option>7x3</option><option>3x11</option><option>11x7</option></select></div><div className="toolbar-spacer"/><button className="btn secondary" onClick={()=>volunteerRef.current?.click()}><FileUp size={15}/> Import volunteers</button><input ref={volunteerRef} type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden onChange={e=>{importOvertime(e.target.files?.[0],'volunteers');e.target.value='';}}/><button className="btn secondary" onClick={()=>orderedRef.current?.click()}><FileUp size={15}/> Import ordered</button><input ref={orderedRef} type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden onChange={e=>{importOvertime(e.target.files?.[0],'ordered');e.target.value='';}}/><button className="btn primary" onClick={print}><Printer size={15}/> Print OT</button></section>
+  <section className="overtime-print-sheet">
+   <div className="overtime-print-heading">
+    <div className="print-agency">ROCKLAND COUNTY SHERIFF'S OFFICE</div>
+    <div className="print-subagency">CORRECTIONAL CENTER</div>
+    <div className="print-title">OVERTIME WORKSHEET</div>
+    <div className="print-date"><span>DATE: {data.date}</span><span>FOR SHIFT: {data.shift}</span></div>
+   </div>
+   <table className="overtime-print-table">
+    <colgroup><col style={{width:'4%'}}/><col style={{width:'5%'}}/><col style={{width:'18%'}}/><col style={{width:'7%'}}/><col style={{width:'16%'}}/><col style={{width:'5%'}}/><col style={{width:'18%'}}/><col style={{width:'7%'}}/><col style={{width:'20%'}}/></colgroup>
+    <thead><tr><th colSpan="5">PREPLANNED OVERTIME</th><th colSpan="4">ORDERED OVERTIME</th></tr><tr>
+     <th>#</th><th>SR</th><th>VOLUNTEER OVERTIME</th><th>Credit #</th><th>Accept/Decline</th>
+     <th>SR</th><th>ORDERED OVERTIME</th><th>Credit #</th><th>Accepted/Split/Gave Away</th>
+    </tr></thead>
+    <tbody>{Array.from({length:Math.max(volunteers.length,ordered.length,24)},(_,i)=>{const v=volunteers[i],o=ordered[i];return <tr key={i}>
+     <td>{i+1}</td><td>{v?.seniority??''}</td><td>{v?.name??''}</td><td>{v?.credit??''}</td><td>{v?.status==='Pending'?'':v?.status??''}</td>
+     <td>{o?.seniority??''}</td><td>{o?.name??''}</td><td>{o?.credit??''}</td><td>{o?.status==='Pending'?'':o?.status??''}</td>
+    </tr>})}</tbody>
+   </table>
+  </section>
   <div className="ot-summary"><div className="metric"><span>Volunteer entries</span><b>{data.volunteers.length}</b></div><div className="metric"><span>Ordered entries</span><b>{data.ordered.length}</b></div><div className="metric"><span>Volunteer hours</span><b>{data.volunteers.reduce((s,r)=>s+(Number(r.hours)||0),0)}</b></div><div className="metric"><span>Ordered hours</span><b>{data.ordered.reduce((s,r)=>s+(Number(r.hours)||0),0)}</b></div></div>
   <OTTable title="Volunteer Overtime" kind="volunteers" rows={volunteers} sort={sortVol} onSort={f=>toggleSort(setSortVol,sortVol,f)} update={update} data={data}/>
   <OTTable title="Ordered Overtime" kind="ordered" rows={ordered} sort={sortOrd} onSort={f=>toggleSort(setSortOrd,sortOrd,f)} update={update} data={data}/>
